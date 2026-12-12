@@ -238,7 +238,7 @@ pub fn ot_text_buffer_view_set_viewport(context: ?*Owner, id: ?*const c.ot_handl
 
 pub fn ot_text_buffer_view_command(context: ?*Owner, id: ?*const c.ot_handle, command: u32, argument: u32) callconv(.c) c.ot_status {
     const owner = admit(context, false) catch |err| return fail(context, err);
-    if (id == null or command > c.OT_TEXT_VIEW_TEXT_ALIGN or
+    if (id == null or command > c.OT_TEXT_VIEW_INDENT or
         (command == c.OT_TEXT_VIEW_WRAP_MODE and argument > c.OT_SCENE_WRAP_WORD) or
         (command == c.OT_TEXT_VIEW_TRUNCATE and argument > 1) or
         (command == c.OT_TEXT_VIEW_TEXT_ALIGN and argument > c.OT_SCENE_ALIGN_RIGHT)) return fail(owner, error.InvalidOptions);
@@ -249,6 +249,7 @@ pub fn ot_text_buffer_view_command(context: ?*Owner, id: ?*const c.ot_handle, co
         c.OT_TEXT_VIEW_TAB_INDICATOR => .{ .tab_indicator = if (argument == 0) null else argument },
         c.OT_TEXT_VIEW_TRUNCATE => .{ .truncate = argument == 1 },
         c.OT_TEXT_VIEW_TEXT_ALIGN => .{ .text_align = @fromBackingInt(@intCast(argument)) },
+        c.OT_TEXT_VIEW_INDENT => .{ .indent = @bitCast(argument) },
         else => unreachable,
     };
     owner.core.textViewCommand(abi.handleFromC(id.?.*), operation) catch |err| return fail(owner, err);

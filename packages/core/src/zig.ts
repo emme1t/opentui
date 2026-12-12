@@ -242,6 +242,7 @@ export enum NativeTextViewCommand {
   TabIndicator = 3,
   Truncate = 4,
   TextAlign = 5,
+  Indent = 6,
 }
 
 export enum NativeEditCommand {
@@ -555,6 +556,7 @@ export interface NativeSceneTextOptions {
   attributes: number
   wrapMode: "none" | "char" | "word"
   textAlign: "left" | "center" | "right"
+  indent?: number
   truncate: boolean
   scrollX: number
   scrollY: number
@@ -4941,7 +4943,10 @@ export class FFIRenderLib {
   ): void {
     const handle = encodeContextHandle(context, view)
     const operation = toSafeFFIU32Length(command, "Text view command")
-    const value = toSafeFFIU32Length(argument, "Text view command argument")
+    const value =
+      command === NativeTextViewCommand.Indent
+        ? toFFII32(argument, "Text indent") >>> 0
+        : toSafeFFIU32Length(argument, "Text view command argument")
     this.getYogaHost().runMutation(() => {
       const pointer = this.nativeContextPointer(context, "ot_text_buffer_view_command")
       nativeResult(
@@ -8463,6 +8468,7 @@ export class FFIRenderLib {
     const textAlign = SCENE_TEXT_ALIGNS.indexOf(options.textAlign)
     if (textAlign < 0) throw new TypeError("Unknown scene text alignment")
     record[layout.fields.text_align.offset / 4] = textAlign
+    record[layout.fields.indent.offset / 4] = toFFII32(options.indent ?? 0, "Text indent")
     record[layout.fields.truncate.offset / 4] = toFFIBool(options.truncate, "Scene text truncate")
     record[layout.fields.first_line_offset.offset / 4] = toSafeFFIU32Length(
       options.firstLineOffset,

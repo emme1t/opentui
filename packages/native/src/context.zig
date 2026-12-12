@@ -719,6 +719,7 @@ pub const TextViewCommand = union(enum) {
     wrap_width: ?u32,
     wrap_mode: text_buffer_view.WrapMode,
     first_line_offset: u32,
+    indent: i32,
     tab_indicator: ?u32,
     truncate: bool,
     text_align: text_buffer_view.TextAlign,
@@ -836,6 +837,7 @@ pub const Text = struct {
         wrap_width: ?u32,
         wrap_mode: text_buffer_view.WrapMode,
         text_align: text_buffer_view.TextAlign,
+        indent: i32,
         truncate: bool,
         first_line_offset: u32,
     };
@@ -848,6 +850,7 @@ pub const Text = struct {
             .wrap_width = view.wrap_width,
             .wrap_mode = view.wrap_mode,
             .text_align = view.text_align,
+            .indent = view.indent,
             .truncate = view.truncate,
             .first_line_offset = view.first_line_offset,
         };
@@ -3156,13 +3159,14 @@ pub const Context = struct {
         };
         const wrap_changed = text.view.wrap_mode != options.wrap_mode;
         const scroll_changed = text.scroll_x != options.scroll_x or text.scroll_y != options.scroll_y;
-        const measure_changed = wrap_changed or text.view.first_line_offset != options.first_line_offset;
+        const measure_changed = wrap_changed or text.view.first_line_offset != options.first_line_offset or text.view.indent != options.indent;
         const prepare_changed = measure_changed or scroll_changed or text.view.truncate != options.truncate;
         text.buffer.setDefaultFg(options.foreground);
         text.buffer.setDefaultBg(options.background);
         text.buffer.setDefaultAttributes(options.attributes);
         text.view.setWrapMode(options.wrap_mode);
         text.view.setTextAlign(options.text_align);
+        text.view.setIndent(options.indent);
         text.view.setTruncate(options.truncate);
         text.view.setFirstLineOffset(options.first_line_offset);
         text.view.setTabIndicator(options.tab_indicator);
@@ -3354,7 +3358,7 @@ pub const Context = struct {
             .text_length = text.buffer.getLength(),
             .line_count = text.buffer.lineCount(),
             .virtual_line_count = @intCast(text.view.virtual_lines.items.len),
-            .width_cols_max = text.buffer.lineWidthColsMax(),
+            .width_cols_max = text.view.intrinsicWidth(),
         };
     }
 
@@ -3944,9 +3948,10 @@ pub const Context = struct {
             },
             .truncate => |enabled| view.view.setTruncate(enabled),
             .text_align => |alignment| view.view.setTextAlign(alignment),
+            .indent => |indent| view.view.setIndent(indent),
         }
         switch (command) {
-            .wrap_width, .wrap_mode, .first_line_offset => view.invalidate(),
+            .wrap_width, .wrap_mode, .first_line_offset, .indent => view.invalidate(),
             .tab_indicator, .truncate, .text_align => view.invalidatePreparation(),
         }
     }

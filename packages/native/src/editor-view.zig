@@ -320,6 +320,10 @@ pub const EditorView = struct {
         return self.text_buffer_view.getLineAlignmentPad(vline_idx, line_width_cols);
     }
 
+    pub fn getLineIndent(self: *const EditorView, vline_idx: usize) u32 {
+        return self.text_buffer_view.getLineIndent(vline_idx);
+    }
+
     pub fn getTextBuffer(self: *const EditorView) *UnifiedTextBuffer {
         return self.text_buffer_view.text_buffer;
     }

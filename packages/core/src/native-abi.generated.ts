@@ -1,7 +1,7 @@
 // Generated from packages/native/include/opentui.h and scripts/native-abi-pointers.ts.
 // Run `bun run generate:abi` in packages/core. Do not edit.
 // Inspect audit input: bun scripts/native-abi.ts --audit
-// ABI audit SHA-256: c742b59758d009de276ed334fe95e400e8b65c16ff22a859ed1ca750e2149e33
+// ABI audit SHA-256: 977d958d026c4cdf37dc090d36b4de8e749b4d76fe37a5a2746e1bfc5314bae3
 
 export const OT_CONTEXT_ABI_VERSION = 2
 export const OT_OK = 0
@@ -579,6 +579,7 @@ export const OT_TEXT_VIEW_FIRST_LINE_OFFSET = 2
 export const OT_TEXT_VIEW_TAB_INDICATOR = 3
 export const OT_TEXT_VIEW_TRUNCATE = 4
 export const OT_TEXT_VIEW_TEXT_ALIGN = 5
+export const OT_TEXT_VIEW_INDENT = 6
 export const OT_TEXT_REPLACEMENT_COUNT_MAX = 256
 export const OT_TEXT_REPLACEMENT_CHUNKS_MAX = 4096
 export const OT_TEXT_REPLACEMENT_BYTES_MAX = 4194304
@@ -1254,7 +1255,7 @@ export const nativeLayouts = {
     },
   },
   ot_scene_text_options: {
-    size: 80,
+    size: 88,
     alignment: 8,
     fields: {
       struct_size: { offset: 0, size: 4, alignment: 4, type: "u32" },
@@ -1271,6 +1272,8 @@ export const nativeLayouts = {
       tab_color_set: { offset: 60, size: 4, alignment: 4, type: "u32" },
       tab_color: { offset: 64, size: 8, alignment: 2, type: "[4]u16" },
       text_align: { offset: 72, size: 4, alignment: 4, type: "u32" },
+      reserved: { offset: 76, size: 4, alignment: 4, type: "u32" },
+      indent: { offset: 80, size: 4, alignment: 4, type: "i32" },
     },
   },
   ot_scene_text_selection_options: {
@@ -3140,6 +3143,7 @@ export const nativeConstants = {
   OT_TEXT_VIEW_TAB_INDICATOR: 3,
   OT_TEXT_VIEW_TRUNCATE: 4,
   OT_TEXT_VIEW_TEXT_ALIGN: 5,
+  OT_TEXT_VIEW_INDENT: 6,
   OT_TEXT_REPLACEMENT_COUNT_MAX: 256,
   OT_TEXT_REPLACEMENT_CHUNKS_MAX: 4096,
   OT_TEXT_REPLACEMENT_BYTES_MAX: 4194304,

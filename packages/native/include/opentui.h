@@ -361,6 +361,8 @@ typedef struct ot_scene_text_options {
     uint32_t tab_color_set; /* 0 or 1; absent tab color must be zero. */
     uint16_t tab_color[4];
     uint32_t text_align; /* OT_SCENE_ALIGN_*: left=0, center=1, right=2. */
+    uint32_t reserved; /* Zero in this version. Tail padding in the original 80-byte record. */
+    int32_t indent; /* Display cells on each first line, or on continuations when negative. */
 } ot_scene_text_options;
 
 #define OT_SCENE_TEXT_SELECTION_RESET UINT32_C(0)
@@ -2452,6 +2454,7 @@ typedef struct ot_text_buffer_info {
 #define OT_TEXT_VIEW_TAB_INDICATOR UINT32_C(3)
 #define OT_TEXT_VIEW_TRUNCATE UINT32_C(4)
 #define OT_TEXT_VIEW_TEXT_ALIGN UINT32_C(5)
+#define OT_TEXT_VIEW_INDENT UINT32_C(6) /* argument contains a signed int32_t in two's complement. */
 
 ot_status ot_text_buffer_create(ot_context *, const ot_edit_buffer_options *, ot_handle *out_buffer);
 ot_status ot_text_buffer_destroy(ot_context *, const ot_handle *);

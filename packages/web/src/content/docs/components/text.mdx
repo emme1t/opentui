@@ -152,6 +152,8 @@ Change `textAlign` after mount with `text.textAlign = "right"`. `CodeRenderable`
 
 `textAlign` does not replace [Yoga box alignment](/docs/core-concepts/layout#alignment).
 
+Use `indent: 2` to start each paragraph two cells in from the left. Use `indent: -2` to indent its wrapped lines. A newline starts a new paragraph.
+
 ## Text selection
 
 Text selection lets users copy text. It is on by default:
@@ -181,6 +183,7 @@ const nonSelectable = new TextRenderable(renderer, {
 | `selectable`                     | `boolean`                         | `true`       | Whether users can select the text        |
 | `wrapMode`                       | `"none" \| "char" \| "word"`      | `"word"`     | Line wrapping mode                       |
 | `textAlign`                      | `"left" \| "center" \| "right"`   | `"left"`     | Per-line alignment within the text width |
+| `indent`                         | `number`                          | `0`          | First-line or hanging indent in cells    |
 | `position`                       | `"relative" \| "absolute"`        | `"relative"` | Positioning mode                         |
 | `left`, `top`, `right`, `bottom` | `number \| "auto" \| "{number}%"` | -            | Position offsets                         |
 

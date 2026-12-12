@@ -5,7 +5,7 @@ use core::ffi::c_void;
 
 /// FNV-1a 64-bit hash of the `opentui.h` these declarations were generated from.
 /// The build script rejects native artifacts whose header has a different hash.
-pub const OPENTUI_HEADER_FNV1A64: u64 = 0xc5a63b9a0c654658;
+pub const OPENTUI_HEADER_FNV1A64: u64 = 0xc85c95bfa0d614e3;
 
 pub type ot_status = i32;
 
@@ -592,6 +592,7 @@ pub const OT_TEXT_VIEW_FIRST_LINE_OFFSET: u32 = 2;
 pub const OT_TEXT_VIEW_TAB_INDICATOR: u32 = 3;
 pub const OT_TEXT_VIEW_TRUNCATE: u32 = 4;
 pub const OT_TEXT_VIEW_TEXT_ALIGN: u32 = 5;
+pub const OT_TEXT_VIEW_INDENT: u32 = 6;
 pub const OT_TEXT_REPLACEMENT_COUNT_MAX: u32 = 256;
 pub const OT_TEXT_REPLACEMENT_CHUNKS_MAX: u32 = 4096;
 pub const OT_TEXT_REPLACEMENT_BYTES_MAX: u32 = 4194304;
@@ -1030,6 +1031,8 @@ pub struct ot_scene_text_options {
     pub tab_color_set: u32,
     pub tab_color: [u16; 4],
     pub text_align: u32,
+    pub reserved: u32,
+    pub indent: i32,
 }
 
 impl Default for ot_scene_text_options {
@@ -1043,7 +1046,7 @@ impl Default for ot_scene_text_options {
 }
 
 const _: () = {
-    assert!(core::mem::size_of::<ot_scene_text_options>() == 80);
+    assert!(core::mem::size_of::<ot_scene_text_options>() == 88);
     assert!(core::mem::align_of::<ot_scene_text_options>() == 8);
     assert!(core::mem::offset_of!(ot_scene_text_options, struct_size) == 0);
     assert!(core::mem::offset_of!(ot_scene_text_options, abi_version) == 4);
@@ -1059,6 +1062,8 @@ const _: () = {
     assert!(core::mem::offset_of!(ot_scene_text_options, tab_color_set) == 60);
     assert!(core::mem::offset_of!(ot_scene_text_options, tab_color) == 64);
     assert!(core::mem::offset_of!(ot_scene_text_options, text_align) == 72);
+    assert!(core::mem::offset_of!(ot_scene_text_options, reserved) == 76);
+    assert!(core::mem::offset_of!(ot_scene_text_options, indent) == 80);
 };
 
 #[repr(C)]

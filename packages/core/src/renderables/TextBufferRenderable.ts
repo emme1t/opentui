@@ -17,6 +17,8 @@ export interface TextBufferOptions extends RenderableOptions<TextBufferRenderabl
   attributes?: number
   wrapMode?: "none" | "char" | "word"
   textAlign?: "left" | "center" | "right"
+  /** Indent each paragraph's first visual line in cells. Negative values indent its wrapped continuations. */
+  indent?: number
   tabIndicator?: string | number
   tabIndicatorColor?: string | RGBA
   truncate?: boolean
@@ -38,6 +40,7 @@ export abstract class TextBufferRenderable extends Renderable implements LineInf
   protected _selectionFg: RGBA | undefined
   protected _wrapMode: "none" | "char" | "word" = "word"
   protected _textAlign: "left" | "center" | "right" = "left"
+  private _indent = 0
   protected lastLocalSelection: LocalSelectionBounds | null = null
   protected _tabIndicator?: string | number
   protected _tabIndicatorColor?: RGBA
@@ -81,6 +84,7 @@ export abstract class TextBufferRenderable extends Renderable implements LineInf
       this.selectable = options.selectable ?? this._defaultOptions.selectable
       this._wrapMode = options.wrapMode ?? this._defaultOptions.wrapMode
       this._textAlign = options.textAlign ?? this._defaultOptions.textAlign
+      this._indent = options.indent ?? 0
       this._tabIndicator = options.tabIndicator ?? this._defaultOptions.tabIndicator
       this._tabIndicatorColor = options.tabIndicatorColor
         ? RGBA.clone(parseColor(options.tabIndicatorColor))
@@ -102,6 +106,7 @@ export abstract class TextBufferRenderable extends Renderable implements LineInf
 
       this.textBufferView.setWrapMode(this._wrapMode)
       this.textBufferView.setTextAlign(this._textAlign)
+      if (this._indent !== 0) this.textBufferView.setIndent(this._indent)
       this.textBufferView.setFirstLineOffset(this._firstLineOffset)
       ctx.nativeScene.setTextView(this, textBufferView._getSceneHandle(ctx.nativeScene))
 
@@ -369,6 +374,22 @@ export abstract class TextBufferRenderable extends Renderable implements LineInf
     }
   }
 
+  get indent(): number {
+    return this._indent
+  }
+
+  set indent(value: number) {
+    value ??= 0
+    if (this._indent !== value) {
+      this.runMutation(() => {
+        this.setNativeSceneTextOptions({ indent: value })
+        if (!this.nativeTextScene) this.textBufferView.setIndent(value)
+        this._indent = value
+        this.requestRender()
+      })
+    }
+  }
+
   get textAlign(): "left" | "center" | "right" {
     return this._textAlign
   }
@@ -560,6 +581,7 @@ export abstract class TextBufferRenderable extends Renderable implements LineInf
       attributes: this._defaultAttributes,
       wrapMode: this._wrapMode,
       textAlign: this._textAlign,
+      indent: this._indent,
       truncate: this._truncate,
       scrollX: this._scrollX,
       scrollY: this._scrollY,

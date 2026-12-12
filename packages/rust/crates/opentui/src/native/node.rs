@@ -112,6 +112,8 @@ pub struct TextOptions {
     pub truncate: bool,
     /// Display columns reserved before the first line.
     pub first_line_offset: u32,
+    /// Indent each paragraph's first visual line, or its wrapped continuations when negative.
+    pub indent: i32,
     /// Scroll offset in display columns and virtual rows.
     pub scroll: (f64, f64),
     /// Glyph drawn at tab starts, or `None` to hide tab indicators.
@@ -129,6 +131,7 @@ impl Default for TextOptions {
             wrap: WrapMode::Word,
             truncate: false,
             first_line_offset: 0,
+            indent: 0,
             scroll: (0.0, 0.0),
             tab_indicator: None,
             tab_color: None,
@@ -383,6 +386,7 @@ impl Node {
             wrap_mode: options.wrap.raw(),
             truncate: u32::from(options.truncate),
             first_line_offset: options.first_line_offset,
+            indent: options.indent,
             scroll_x: options.scroll.0,
             scroll_y: options.scroll.1,
             tab_indicator: options.tab_indicator.map_or(0, u32::from),

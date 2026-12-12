@@ -336,6 +336,7 @@ pub const UnifiedTextBufferView = struct {
     wrap_mode: WrapMode,
     text_align: TextAlign,
     first_line_offset: u32,
+    indent: i32 = 0,
     // Hit-testing uses the last draw origin; before the first draw, assume row zero.
     draw_y: i32,
     virtual_lines: std.ArrayListUnmanaged(VirtualLine),
@@ -571,11 +572,44 @@ pub const UnifiedTextBufferView = struct {
         self.draw_y = y;
     }
 
+    pub fn setIndent(self: *Self, indent: i32) void {
+        if (self.indent == indent) return;
+        self.indent = indent;
+        self.virtual_lines_dirty = true;
+        self.truncation_applied = false;
+        self.cached_measure_count = 0;
+        self.measure_ledger.baseline = null;
+    }
+
+    fn indentCols(indent: i32, first: bool, width: u32) u32 {
+        return if ((indent > 0) == first) @min(@abs(indent), width -| 1) else 0;
+    }
+
+    fn initialWidth(width: u32, inline_offset: u32) u32 {
+        return if (inline_offset < width) width - inline_offset else width;
+    }
+
+    fn rowIndent(self: *const Self, idx: usize, width: u32) u32 {
+        if (self.indent == 0) return 0;
+        const budget = if (idx == 0) initialWidth(width, self.first_line_offset) else width;
+        return indentCols(self.indent, self.cached_line_wrap_indices.items[idx] == 0, budget);
+    }
+
+    pub fn intrinsicWidth(self: *const Self) u32 {
+        return self.text_buffer.lineWidthColsMax() +| indentCols(self.indent, true, std.math.maxInt(u32));
+    }
+
+    pub fn getLineIndent(self: *const Self, vline_idx: usize) u32 {
+        const width = self.layoutWrapWidth() orelse if (self.truncate and self.viewport != null) self.viewport.?.width else std.math.maxInt(u32);
+        return self.rowIndent(vline_idx, width);
+    }
+
     pub fn getLineAlignmentPad(self: *const Self, vline_idx: usize, line_width_cols: u32) u32 {
-        const vp = self.viewport orelse return 0;
+        const indent = self.getLineIndent(vline_idx);
+        const vp = self.viewport orelse return indent;
         // Only the first virtual line painted on snapshot row zero continues the tail.
-        if (vline_idx == 0 and vp.y == 0 and self.draw_y == 0 and self.first_line_offset > 0) return 0;
-        return alignmentPadCols(self.text_align, vp.width, line_width_cols);
+        if (vline_idx == 0 and vp.y == 0 and self.draw_y == 0 and self.first_line_offset > 0) return indent;
+        return indent + alignmentPadCols(self.text_align, vp.width -| indent, line_width_cols);
     }
 
     pub fn setFirstLineOffset(self: *Self, offset: u32) void {
@@ -749,8 +783,8 @@ pub const UnifiedTextBufferView = struct {
         const width = self.layoutWrapWidth() orelse return calculateUnwrappedVirtualLines(allocator, self.text_buffer, range, output);
         return switch (self.wrap_mode) {
             .none => unreachable,
-            .char => calculateVirtualLinesGeneric(.render, .char, allocator, self.text_buffer, range, width, self.first_line_offset, output, null),
-            .word => calculateVirtualLinesGeneric(.render, .word, allocator, self.text_buffer, range, width, self.first_line_offset, output, word_layout),
+            .char => calculateVirtualLinesGeneric(.render, .char, allocator, self.text_buffer, range, width, self.first_line_offset, self.indent, output, null),
+            .word => calculateVirtualLinesGeneric(.render, .word, allocator, self.text_buffer, range, width, self.first_line_offset, self.indent, output, word_layout),
         };
     }
 
@@ -881,8 +915,8 @@ pub const UnifiedTextBufferView = struct {
             const viewport_line_wraps = self.cached_line_wrap_indices.items[start_idx..end_idx];
 
             var width_cols_max: u32 = 0;
-            for (viewport_line_width_cols) |w| {
-                width_cols_max = @max(width_cols_max, w);
+            for (viewport_line_width_cols, start_idx..) |w, idx| {
+                width_cols_max = @max(width_cols_max, w +| self.getLineIndent(idx));
             }
 
             return .{
@@ -899,7 +933,7 @@ pub const UnifiedTextBufferView = struct {
             .line_width_cols = self.cached_line_widths.items,
             .line_sources = self.cached_line_sources.items,
             .line_wraps = self.cached_line_wrap_indices.items,
-            .line_width_cols_max = self.text_buffer.lineWidthColsMax(),
+            .line_width_cols_max = self.intrinsicWidth(),
         };
     }
 
@@ -911,7 +945,7 @@ pub const UnifiedTextBufferView = struct {
             .line_width_cols = self.cached_line_widths.items,
             .line_sources = self.cached_line_sources.items,
             .line_wraps = self.cached_line_wrap_indices.items,
-            .line_width_cols_max = self.text_buffer.lineWidthColsMax(),
+            .line_width_cols_max = self.intrinsicWidth(),
         };
     }
 
@@ -1773,8 +1807,8 @@ pub const UnifiedTextBufferView = struct {
             truncation_suffix_col_start: u32 = 0,
         };
         var overflow_count: usize = 0;
-        for (vlines) |vline| {
-            if (vline.width_cols > vp.width) overflow_count += 1;
+        for (vlines, first..) |vline, idx| {
+            if (vline.width_cols > vp.width - self.rowIndent(idx, vp.width)) overflow_count += 1;
         }
         if (overflow_count == 0) return true;
 
@@ -1785,18 +1819,19 @@ pub const UnifiedTextBufferView = struct {
         const arena_allocator = self.virtual_lines_arena.allocator();
 
         var replacement_index: usize = 0;
-        for (vlines) |vline| {
-            if (vline.width_cols <= vp.width) continue;
+        for (vlines, first..) |vline, idx| {
+            const width = vp.width - self.rowIndent(idx, vp.width);
+            if (vline.width_cols <= width) continue;
             const replacement = &replacements[replacement_index];
             replacement_index += 1;
             replacement.truncation_suffix_col_start = vline.width_cols;
 
-            if (vp.width <= ellipsis_width) {
+            if (width <= ellipsis_width) {
                 replacement.is_truncated = true;
                 continue;
             }
 
-            const available_width = vp.width - ellipsis_width;
+            const available_width = width - ellipsis_width;
             const prefix_width = available_width / 2;
             const suffix_width = available_width - prefix_width;
 
@@ -1863,8 +1898,8 @@ pub const UnifiedTextBufferView = struct {
         }
 
         replacement_index = 0;
-        for (vlines) |*vline| {
-            if (vline.width_cols <= vp.width) continue;
+        for (vlines, first..) |*vline, idx| {
+            if (vline.width_cols <= vp.width - self.rowIndent(idx, vp.width)) continue;
             const replacement = replacements[replacement_index];
             replacement_index += 1;
             vline.chunks = replacement.chunks;
@@ -1923,7 +1958,7 @@ pub const UnifiedTextBufferView = struct {
         if (width == 0 or self.wrap_mode == .none) {
             if (self.wrap_mode == .none) self.dropLedger();
             text_work.add(.measure_passes, 1);
-            return .{ .line_count = self.text_buffer.lineCount(), .width_cols_max = self.text_buffer.lineWidthColsMax() };
+            return .{ .line_count = self.text_buffer.lineCount(), .width_cols_max = self.intrinsicWidth() };
         }
         // At the render width the render layout is the measurement. Bring it up to date, which the
         // frame would do next anyway.
@@ -1931,7 +1966,7 @@ pub const UnifiedTextBufferView = struct {
             self.updateVirtualLines();
             if (!self.virtual_lines_dirty) {
                 var result: MeasureResult = .{ .line_count = @intCast(self.virtual_lines.items.len), .width_cols_max = 0 };
-                for (self.cached_line_widths.items) |row_width| result.width_cols_max = @max(result.width_cols_max, row_width);
+                for (self.cached_line_widths.items, 0..) |row_width, idx| result.width_cols_max = @max(result.width_cols_max, row_width +| self.rowIndent(idx, width));
                 return result;
             }
         }
@@ -1956,8 +1991,8 @@ pub const UnifiedTextBufferView = struct {
             };
             if (!switch (self.wrap_mode) {
                 .none => unreachable,
-                .char => calculateVirtualLinesGeneric(.measure, .char, allocator, self.text_buffer, range, width, self.first_line_offset, &out, null),
-                .word => calculateVirtualLinesGeneric(.measure, .word, allocator, self.text_buffer, range, width, self.first_line_offset, &out, null),
+                .char => calculateVirtualLinesGeneric(.measure, .char, allocator, self.text_buffer, range, width, self.first_line_offset, self.indent, &out, null),
+                .word => calculateVirtualLinesGeneric(.measure, .word, allocator, self.text_buffer, range, width, self.first_line_offset, self.indent, &out, null),
             }) return TextBufferViewError.OutOfMemory;
         }
         // The other lines keep their measurements. If the ledger cannot take the new ones it goes,
@@ -2079,6 +2114,7 @@ pub const UnifiedTextBufferView = struct {
         range: LineRange,
         wrap_w: u32,
         first_line_offset: u32,
+        indent: i32,
         result: if (calculation == .render) VirtualLineOutput else *MeasureOutput,
         word_layout: ?*WordLayoutStorage,
     ) bool {
@@ -2091,6 +2127,8 @@ pub const UnifiedTextBufferView = struct {
             word_layout: ?*WordLayoutStorage,
             word_chunk_index: u32 = 0,
             wrap_w: u32,
+            indent: i32,
+            current_indent: u32,
             current_wrap_width: u32,
             document_cell_offset: u32 = 0,
             line_idx: u32 = 0,
@@ -2119,6 +2157,11 @@ pub const UnifiedTextBufferView = struct {
                 return @max(wctx.lineWrapWidth(), 1);
             }
 
+            fn beginRow(wctx: *@This(), first: bool) void {
+                wctx.current_indent = indentCols(wctx.indent, first, wctx.wrap_w);
+                wctx.current_wrap_width = wctx.wrap_w - wctx.current_indent;
+            }
+
             fn commitVirtualLine(wctx: *@This()) Allocator.Error!void {
                 if (comptime calculation == .render) {
                     wctx.current_vline.width_cols = wctx.current_vline_width_cols;
@@ -2135,13 +2178,13 @@ pub const UnifiedTextBufferView = struct {
                     wctx.current_vline.document_cell_offset = wctx.document_cell_offset;
                 }
                 wctx.current_vline_width_cols = 0;
-                wctx.current_wrap_width = wctx.wrap_w;
+                wctx.beginRow(false);
             }
 
             fn recordVirtualLine(wctx: *@This()) Allocator.Error!void {
                 if (comptime calculation == .measure) {
                     wctx.line_rows += 1;
-                    wctx.line_width = @max(wctx.line_width, wctx.current_vline_width_cols);
+                    wctx.line_width = @max(wctx.line_width, wctx.current_vline_width_cols +| wctx.current_indent);
                 } else {
                     const out = wctx.result;
                     try out.virtual_lines.append(wctx.allocator, wctx.current_vline);
@@ -2384,7 +2427,10 @@ pub const UnifiedTextBufferView = struct {
                 while (piece.width_cols > 0 and !wctx.failed) {
                     const wrap_limit_cols = wctx.wordWrapWidth();
                     if (piece.width_cols <= wrap_limit_cols) {
-                        if (wctx.current_vline_width_cols > 0 and wctx.current_vline_width_cols + piece.width_cols > wrap_limit_cols and !commitVirtualLineSticky(wctx)) return;
+                        if (wctx.current_vline_width_cols > 0 and wctx.current_vline_width_cols + piece.width_cols > wrap_limit_cols) {
+                            if (!commitVirtualLineSticky(wctx)) return;
+                            continue;
+                        }
                         _ = addVirtualChunkSticky(wctx, chunk, piece.byte_start, piece.byte_end - piece.byte_start, piece.col_start_in_chunk, piece.width_cols);
                         return;
                     }
@@ -2793,7 +2839,7 @@ pub const UnifiedTextBufferView = struct {
                 wctx.line_idx += 1;
                 wctx.source_line_col_offset = 0;
                 wctx.current_vline_width_cols = 0;
-                wctx.current_wrap_width = wctx.wrap_w;
+                wctx.beginRow(true);
                 if (comptime calculation == .render) {
                     wctx.current_vline = VirtualLine.init();
                     wctx.current_vline.document_cell_offset = wctx.document_cell_offset;
@@ -2807,18 +2853,17 @@ pub const UnifiedTextBufferView = struct {
             }
         };
 
-        // first_line_offset reduces only the initial visual-line budget;
-        // committed continuations reset to the full wrap width.
+        const first_width = if (range.first == 0) initialWidth(wrap_w, first_line_offset) else wrap_w;
+        const first_indent = indentCols(indent, true, first_width);
         var wrap_ctx: WrapContext = .{
             .text_buffer = text_buffer,
             .allocator = allocator,
             .result = result,
             .word_layout = word_layout,
             .wrap_w = wrap_w,
-            .current_wrap_width = if (range.first == 0 and first_line_offset > 0 and first_line_offset < wrap_w)
-                wrap_w - first_line_offset
-            else
-                wrap_w,
+            .indent = indent,
+            .current_indent = first_indent,
+            .current_wrap_width = first_width - first_indent,
             .line_idx = range.first,
             .document_cell_offset = range.start.weight,
         };

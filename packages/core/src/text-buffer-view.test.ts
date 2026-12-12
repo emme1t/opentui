@@ -154,6 +154,14 @@ describe("TextBufferView", () => {
       expect(lineInfo.lineStartCols).toEqual([0])
       expect(lineInfo.lineWidthCols.length).toBe(1)
       expect(lineInfo.lineWidthCols[0]).toBeGreaterThan(0)
+
+      view.setWrapMode("none")
+      view.setViewport(0, 0, 20, 1)
+      view.setIndent(2)
+      expect(view.lineInfo.lineWidthCols).toEqual([11])
+      expect(view.lineInfo.lineWidthColsMax).toBe(13)
+      expect(view.logicalLineInfo.lineWidthColsMax).toBe(13)
+      expect(view.measureForDimensions(20, 1)?.widthColsMax).toBe(13)
     })
 
     it("should handle single newline correctly", () => {

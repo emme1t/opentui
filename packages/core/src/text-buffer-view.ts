@@ -198,6 +198,10 @@ export class TextBufferView {
     this.command(NativeTextViewCommand.FirstLineOffset, offset)
   }
 
+  public setIndent(indent: number): void {
+    this.command(NativeTextViewCommand.Indent, indent)
+  }
+
   public setViewportSize(width: number, height: number): void {
     this.guard()
     return this.lib.contextTextBufferViewSetViewport(

@@ -265,6 +265,7 @@ pub const TextOptions = struct {
     attributes: u32 = 0,
     wrap_mode: text_buffer_view.WrapMode = .word,
     text_align: text_buffer_view.TextAlign = .left,
+    indent: i32 = 0,
     truncate: bool = false,
     first_line_offset: u32 = 0,
     scroll_x: f64 = 0,

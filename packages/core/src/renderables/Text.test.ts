@@ -1126,6 +1126,44 @@ describe("TextRenderable Selection", () => {
       expect(rows()).toEqual(["        hi", "     world"])
     })
 
+    it.each(["char", "word"] as const)(
+      "indents paragraph starts and wrapped continuations with %s wrapping",
+      async (wrapMode) => {
+        const { text } = await createTextRenderable(currentRenderer, {
+          content: "abcdefgh\nij",
+          width: 6,
+          height: 3,
+          wrapMode,
+          indent: 2,
+        })
+        const rows = () =>
+          captureFrame()
+            .split("\n", 3)
+            .map((row) => row.slice(0, 6))
+        expect(rows()).toEqual(["  abcd", "efgh  ", "  ij  "])
+
+        text.indent = -2
+        await renderOnce()
+        expect(rows()).toEqual(["abcdef", "  gh  ", "ij    "])
+        await currentMouse.drag(text.x + 2, text.y + 1, text.x + 3, text.y + 1)
+        expect(text.getSelectedText()).toBe("gh")
+
+        text.indent = 2
+        text.wrapMode = "none"
+        expect(text.maxScrollX).toBe(4)
+        text.scrollX = 1
+        await renderOnce()
+        expect(rows()[0]).toBe(" abcde")
+        text.scrollX = 4
+        await renderOnce()
+        expect(rows()[0]).toBe("cdefgh")
+        text.scrollX = 0
+        text.truncate = true
+        await renderOnce()
+        expect(rows()[0]).toBe("  ...h")
+      },
+    )
+
     it("should render text with tab indicator correctly", async () => {
       await createTextRenderable(currentRenderer, {
         content: "Line 1\tTabbed\nLine 2\t\tDouble tab",

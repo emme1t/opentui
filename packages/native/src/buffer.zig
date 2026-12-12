@@ -2405,8 +2405,8 @@ pub const OptimizedBuffer = struct {
         if (firstVisibleLine >= lastPossibleLine) return;
         if (builtin.is_test) self.test_text_lines += lastPossibleLine - firstVisibleLine;
 
-        const horizontal_offset: u32 = if (viewport) |vp| vp.x else 0;
-        const viewport_width: u32 = if (viewport) |vp| vp.width else std.math.maxInt(u32);
+        const scroll_x: u32 = if (viewport) |vp| vp.x else 0;
+        const full_width: u32 = if (viewport) |vp| vp.width else std.math.maxInt(u32);
 
         var currentX = x;
         var currentY = y + @as(i32, @intCast(firstVisibleLine));
@@ -2431,8 +2431,12 @@ pub const OptimizedBuffer = struct {
             // slice_idx is relative to the slice (0, 1, 2...), we need to add viewport offset + firstVisibleLine
             const viewport_offset: u32 = if (viewport) |vp| vp.y else 0;
             const vline_idx = viewport_offset + firstVisibleLine + slice_idx;
-            const align_pad: i32 = @intCast(view.getLineAlignmentPad(vline_idx, vline.width_cols));
-            currentX = x + align_pad;
+            const pad = view.getLineAlignmentPad(vline_idx, vline.width_cols);
+            const indent = view.getLineIndent(vline_idx);
+            const visible_indent = indent -| scroll_x;
+            const horizontal_offset = scroll_x -| indent;
+            const viewport_width = full_width -| visible_indent;
+            currentX = x +| @as(i32, @intCast(pad - indent + visible_indent));
             var rendered_col_in_vline: u32 = 0;
             document_cell_offset = vline.document_cell_offset;
             // The glyph that this draw wrote just before the current cluster, if any.

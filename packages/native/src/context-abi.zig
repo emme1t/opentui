@@ -2250,7 +2250,10 @@ pub fn ot_scene_set_text_options(context: ?*ContextHandle, node_ptr: ?*const c.o
     const owner = context.?;
     const node = node_ptr orelse return sessionError(owner, error.InvalidOptions);
     const options = options_ptr orelse return sessionError(owner, error.InvalidOptions);
-    if (options.struct_size != @sizeOf(c.ot_scene_text_options) or options.truncate > 1 or options.tab_color_set > 1) return sessionError(owner, error.InvalidOptions);
+    const has_indent = options.struct_size == @sizeOf(c.ot_scene_text_options);
+    if ((!has_indent and options.struct_size != @offsetOf(c.ot_scene_text_options, "indent")) or
+        (has_indent and options.reserved != 0) or options.truncate > 1 or options.tab_color_set > 1)
+        return sessionError(owner, error.InvalidOptions);
     if (options.abi_version != c.OT_CONTEXT_ABI_VERSION) return sessionError(owner, error.UnsupportedVersion);
     if (options.tab_color_set == 0) for (options.tab_color) |channel| {
         if (channel != 0) return sessionError(owner, error.InvalidOptions);
@@ -2273,6 +2276,7 @@ pub fn ot_scene_set_text_options(context: ?*ContextHandle, node_ptr: ?*const c.o
         .attributes = options.attributes,
         .wrap_mode = wrap_mode,
         .text_align = text_align,
+        .indent = if (has_indent) options.indent else 0,
         .truncate = options.truncate == 1,
         .first_line_offset = options.first_line_offset,
         .scroll_x = options.scroll_x,
@@ -4696,6 +4700,17 @@ test "Scene text ABI validates options and copies bounded text queries" {
     try std.testing.expectEqual(@as(u32, 11), info.text_length);
     try std.testing.expectEqual(@as(u32, 2), info.virtual_line_count);
     try std.testing.expectEqual(@as(u32, 7), info.width_cols_max);
+    text_options.indent = 2;
+    text_options.struct_size = @offsetOf(c.ot_scene_text_options, "indent");
+    try std.testing.expectEqual(c.OT_OK, ot_scene_set_text_options(handle, &text, &text_options));
+    try std.testing.expectEqual(c.OT_OK, ot_scene_get_text_info(handle, &text, &info));
+    try std.testing.expectEqual(@as(u32, 7), info.width_cols_max);
+    text_options.struct_size = @sizeOf(c.ot_scene_text_options);
+    try std.testing.expectEqual(c.OT_OK, ot_scene_set_text_options(handle, &text, &text_options));
+    try std.testing.expectEqual(c.OT_OK, ot_scene_get_text_info(handle, &text, &info));
+    try std.testing.expectEqual(@as(u32, 9), info.width_cols_max);
+    text_options.indent = 0;
+    try std.testing.expectEqual(c.OT_OK, ot_scene_set_text_options(handle, &text, &text_options));
     var bytes: [16]u8 = @splat('!');
     var count: u32 = 999;
     try std.testing.expectEqual(c.OT_INVALID_ARGUMENT, ot_scene_get_text(handle, &text, &bytes, 1, &count));

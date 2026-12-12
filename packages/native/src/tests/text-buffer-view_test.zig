@@ -1495,6 +1495,17 @@ test "TextBufferView character wrapping - first line offset only changes initial
     const measured = try view.measureForDimensions(4, 10);
     try std.testing.expectEqual(@as(u32, 2), measured.line_count);
     try std.testing.expectEqual(@as(u32, 4), measured.width_cols_max);
+
+    try tb.setText("abcdef\nabcdef");
+    view.setViewport(.{ .x = 0, .y = 0, .width = 4, .height = 8 });
+    view.setIndent(1);
+    try std.testing.expectEqualSlices(u32, &.{ 1, 4, 1, 3, 3 }, view.getLogicalLineInfo().line_width_cols);
+    try std.testing.expectEqual(@as(u32, 1), view.getLineAlignmentPad(3, 3));
+    view.setIndent(-2);
+    try std.testing.expectEqualSlices(u32, &.{ 2, 2, 2, 4, 2 }, view.getLogicalLineInfo().line_width_cols);
+    try std.testing.expectEqual(@as(u32, 2), view.getLineAlignmentPad(2, 2));
+    try std.testing.expectEqual(@as(u32, 4), (try view.measureForDimensions(4, 10)).width_cols_max);
+    try std.testing.expectEqual(@as(u32, 4), (try view.measureForDimensions(5, 10)).line_count);
 }
 
 test "TextBufferView character wrapping - virtual chunks grow after exact capacity one" {
